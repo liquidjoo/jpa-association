@@ -5,9 +5,10 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 
+
 public class EntityEntry {
     private final Object entity;
-    private Object[] loadedState;  // 스냅샷
+    private Object[] loadedState;
     private EntityStatus status;
 
     public enum EntityStatus {
@@ -17,7 +18,6 @@ public class EntityEntry {
 
     public EntityEntry(Object entity, Object[] loadedState) {
         this.entity = entity;
-        // 불변 복사: 원본 배열이 변경되어도 스냅샷은 변경되지 않음
         this.loadedState = Arrays.copyOf(loadedState, loadedState.length);
         this.status = EntityStatus.MANAGED;
     }
@@ -27,7 +27,6 @@ public class EntityEntry {
     }
 
 
-    // 변경된 필드의 인덱스 반환
     public int[] findModified(Object[] currentState) {
         List<Integer> modified = new ArrayList<>();
         for (int i = 0; i < loadedState.length; i++) {

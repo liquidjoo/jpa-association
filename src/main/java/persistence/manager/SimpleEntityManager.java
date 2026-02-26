@@ -12,12 +12,10 @@ import java.sql.SQLException;
 
 public class SimpleEntityManager {
     private final Connection connection;
-
     private final SimplePersistenceContext persistenceContext;
     private final SimpleEntityLoader loader;
     private final SimpleEntityPersister persister;
     private final EntityTransaction transaction;
-
     // 상태 관리
     private boolean open = true;
 
@@ -28,6 +26,7 @@ public class SimpleEntityManager {
         this.persister = new SimpleEntityPersister();
         this.transaction = new EntityTransaction(connection, persistenceContext, persister);
     }
+
 
     public EntityTransaction getTransaction() {
         checkOpen();
@@ -69,6 +68,7 @@ public class SimpleEntityManager {
         System.out.println("[Clear] 영속성 컨텍스트 초기화");
     }
 
+
     public void close() throws SQLException {
         if (!open) {
             return;
@@ -96,11 +96,13 @@ public class SimpleEntityManager {
         return open;
     }
 
+
     private void checkOpen() {
         if (!open) {
             throw new IllegalStateException("EntityManager가 이미 종료되었습니다");
         }
     }
+
 
     private void checkTransaction() {
         if (!transaction.isActive()) {

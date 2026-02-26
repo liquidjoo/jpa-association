@@ -9,15 +9,17 @@ public class SelectQueryBuilder {
 
     private final List<String> columns;
     private String table;
+    private final List<String> joins;  // JOIN 절들
     private String whereClause;
     private String orderByColumn;
     private String orderByDirection;
     private Integer limit;
     private Integer offset;
-    private boolean built = false;
+    private boolean built = false;  // 재사용 방지용 (선택적)
 
     public SelectQueryBuilder() {
         this.columns = new ArrayList<>();
+        this.joins = new ArrayList<>();
     }
 
 
@@ -26,7 +28,6 @@ public class SelectQueryBuilder {
             throw new IllegalArgumentException("Columns cannot be null or empty");
         }
 
-        // 기존 컬럼에 추가 (여러 번 호출 가능)
         this.columns.addAll(Arrays.asList(columns));
         return this;
     }
@@ -41,6 +42,23 @@ public class SelectQueryBuilder {
         return this;
     }
 
+    public SelectQueryBuilder join(String joinClause) {
+        if (joinClause == null || joinClause.trim().isEmpty()) {
+            throw new IllegalArgumentException("JOIN clause cannot be null or empty");
+        }
+
+        this.joins.add("JOIN " + joinClause.trim());
+        return this;
+    }
+
+    public SelectQueryBuilder leftJoin(String joinClause) {
+        if (joinClause == null || joinClause.trim().isEmpty()) {
+            throw new IllegalArgumentException("LEFT JOIN clause cannot be null or empty");
+        }
+
+        this.joins.add("LEFT JOIN " + joinClause.trim());
+        return this;
+    }
 
     public SelectQueryBuilder where(String condition) {
         if (condition == null || condition.trim().isEmpty()) {
@@ -56,7 +74,8 @@ public class SelectQueryBuilder {
             throw new IllegalArgumentException("Order by column cannot be null or empty");
         }
 
-        if (direction == null || (!direction.equalsIgnoreCase("ASC") && !direction.equalsIgnoreCase("DESC"))) {
+        if (direction == null ||
+                (!direction.equalsIgnoreCase("ASC") && !direction.equalsIgnoreCase("DESC"))) {
             throw new IllegalArgumentException("Direction must be 'ASC' or 'DESC'");
         }
 
@@ -64,7 +83,6 @@ public class SelectQueryBuilder {
         this.orderByDirection = direction.toUpperCase();
         return this;
     }
-
 
     public SelectQueryBuilder limit(int limit) {
         if (limit <= 0) {
@@ -84,59 +102,57 @@ public class SelectQueryBuilder {
         return this;
     }
 
-
     public String build() {
-        // 재사용 방지 (선택적 구현)
         if (built) {
             throw new IllegalStateException("Builder has already been used. Create a new instance.");
         }
 
-        // 필수 검증
         if (table == null) {
             throw new IllegalStateException("FROM clause is required");
         }
 
-        // SQL 생성
         StringBuilder sql = new StringBuilder();
 
-        // SELECT 절
         sql.append("SELECT ");
         if (columns.isEmpty()) {
-            sql.append("*");  // 기본값
+            sql.append("*");
         } else {
             sql.append(String.join(", ", columns));
         }
 
-        // FROM 절
         sql.append(" FROM ").append(table);
 
-        // WHERE 절 (선택적)
+        for (String join : joins) {
+            sql.append(" ").append(join);
+        }
+
         if (whereClause != null) {
             sql.append(" WHERE ").append(whereClause);
         }
 
-        // ORDER BY 절 (선택적)
         if (orderByColumn != null) {
-            sql.append(" ORDER BY ").append(orderByColumn).append(" ").append(orderByDirection);
+            sql.append(" ORDER BY ")
+                    .append(orderByColumn)
+                    .append(" ")
+                    .append(orderByDirection);
         }
 
-        // LIMIT 절 (선택적)
         if (limit != null) {
             sql.append(" LIMIT ").append(limit);
         }
 
-        // OFFSET 절 (선택적, 도전 과제)
         if (offset != null) {
             sql.append(" OFFSET ").append(offset);
         }
 
-        built = true;  // 재사용 방지
+        built = true;
         return sql.toString();
     }
 
     public SelectQueryBuilder reset() {
         this.columns.clear();
         this.table = null;
+        this.joins.clear();
         this.whereClause = null;
         this.orderByColumn = null;
         this.orderByDirection = null;

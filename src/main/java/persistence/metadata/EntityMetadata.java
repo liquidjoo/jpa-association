@@ -1,9 +1,6 @@
 package persistence.metadata;
 
-
-import persistence.annotation.Column;
-import persistence.annotation.Id;
-import persistence.annotation.Table;
+import persistence.annotation.*;
 
 import java.lang.reflect.Field;
 import java.util.ArrayList;
@@ -11,18 +8,20 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 
 
 public class EntityMetadata {
+    private static final Map<Class<?>, EntityMetadata> CACHE = new ConcurrentHashMap<>();
+
     private final Class<?> entityClass;
     private final String tableName;
     private final Field idField;
     private final String idColumnName;
     private final List<Field> fields;
+    private final List<Field> columnFields;
     private final Map<Field, String> columnNames;
-
-    // 메타데이터 캐시: Class -> EntityMetadata
-    private static final Map<Class<?>, EntityMetadata> CACHE = new ConcurrentHashMap<>();
+    private final List<AssociationMetadata> associations;
 
     public static EntityMetadata of(Class<?> entityClass) {
         return CACHE.computeIfAbsent(entityClass, EntityMetadata::new);
@@ -34,7 +33,9 @@ public class EntityMetadata {
         this.idField = extractIdField(entityClass);
         this.idColumnName = extractColumnName(idField);
         this.fields = extractFields(entityClass);
-        this.columnNames = extractColumnNames(fields);
+        this.associations = extractAssociations(fields);  // NEW! 연관관계 추출
+        this.columnFields = extractColumnFields(fields, associations);  // 컬럼 필드만
+        this.columnNames = extractColumnNames(columnFields);
     }
 
     private String extractTableName(Class<?> entityClass) {
@@ -54,6 +55,7 @@ public class EntityMetadata {
         throw new IllegalArgumentException("@Id 필드가 없습니다: " + entityClass.getName());
     }
 
+
     private String extractColumnName(Field field) {
         if (field.isAnnotationPresent(Column.class)) {
             return field.getAnnotation(Column.class).name();
@@ -70,13 +72,39 @@ public class EntityMetadata {
         return result;
     }
 
-    private Map<Field, String> extractColumnNames(List<Field> fields) {
-        Map<Field, String> result = new HashMap<>();
+    private List<AssociationMetadata> extractAssociations(List<Field> fields) {
+        List<AssociationMetadata> result = new ArrayList<>();
+
         for (Field field : fields) {
+            if (field.isAnnotationPresent(ManyToOne.class)) {
+                result.add(AssociationMetadata.createManyToOne(field));
+            } else if (field.isAnnotationPresent(OneToMany.class)) {
+                result.add(AssociationMetadata.createOneToMany(field));
+            }
+        }
+
+        return result;
+    }
+
+    private List<Field> extractColumnFields(List<Field> allFields,
+                                            List<AssociationMetadata> associations) {
+        List<Field> associationFields = associations.stream()
+                .map(AssociationMetadata::getField)
+                .collect(Collectors.toList());
+
+        return allFields.stream()
+                .filter(field -> !associationFields.contains(field))
+                .collect(Collectors.toList());
+    }
+
+    private Map<Field, String> extractColumnNames(List<Field> columnFields) {
+        Map<Field, String> result = new HashMap<>();
+        for (Field field : columnFields) {
             result.put(field, extractColumnName(field));
         }
         return result;
     }
+
 
     public Class<?> getEntityClass() {
         return entityClass;
@@ -98,11 +126,45 @@ public class EntityMetadata {
         return fields;
     }
 
+    public List<Field> getColumnFields() {
+        return columnFields;
+    }
+
     public String getColumnName(Field field) {
         return columnNames.get(field);
     }
 
     public Map<Field, String> getColumnNames() {
         return columnNames;
+    }
+
+    public List<AssociationMetadata> getAssociations() {
+        return associations;
+    }
+
+    public AssociationMetadata getAssociation(Field field) {
+        return associations.stream()
+                .filter(a -> a.getField().equals(field))
+                .findFirst()
+                .orElse(null);
+    }
+
+    public AssociationMetadata getAssociation(String fieldName) {
+        return associations.stream()
+                .filter(a -> a.getField().getName().equals(fieldName))
+                .findFirst()
+                .orElse(null);
+    }
+
+    public List<AssociationMetadata> getManyToOneAssociations() {
+        return associations.stream()
+                .filter(AssociationMetadata::isManyToOne)
+                .collect(Collectors.toList());
+    }
+
+    public List<AssociationMetadata> getOneToManyAssociations() {
+        return associations.stream()
+                .filter(AssociationMetadata::isOneToMany)
+                .collect(Collectors.toList());
     }
 }

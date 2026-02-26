@@ -6,6 +6,7 @@ import java.sql.Connection;
 import java.util.ArrayList;
 import java.util.List;
 
+
 public class ActionQueue {
     private final List<EntityAction> insertions = new ArrayList<>();
     private final List<EntityAction> updates = new ArrayList<>();

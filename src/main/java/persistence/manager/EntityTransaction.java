@@ -63,7 +63,7 @@ public class EntityTransaction {
         try {
             connection.rollback();
             connection.setAutoCommit(true);
-            persistenceContext.clear();  // 캐시 비우기
+            persistenceContext.clear();
             active = false;
 
             System.out.println("[Transaction] 롤백 완료");
